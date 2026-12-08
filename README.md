@@ -81,6 +81,30 @@ python file_verify.py verify examples/hello-modified.txt demo-work/mldsa/hello.t
 
 要用介面重現這兩個結果，選擇 `ML-DSA-65`，使用同一份新產生的 `.sig` 和 `.pub`，分別選取原檔與修改版。此範例也需要支援 ML-DSA 的 `cryptography` 後端。若系統自行編譯的版本缺少 ML-DSA，請在安裝套件時使用 PyPI 提供的官方 binary wheel。
 
+## 用 PowerShell 準備第二版發布檔
+
+把 [`sign-release-v2.ps1`](sign-release-v2.ps1) 和[v2.0.0 Release 的 `download-file-verifier-v2.zip` 附件](https://github.com/hengchen17/download-file-verifier-public/releases/download/v2.0.0/download-file-verifier-v2.zip)放在同一個資料夾。腳本會核對該 ZIP 的 SHA-256。GitHub 的 **Code → Download ZIP** 會重新封裝原始碼，產生的 ZIP 無法通過這項核對。
+
+先依「安裝」一節把 `cryptography` 裝進腳本要使用的 Python 環境。把以下兩個路徑改成你自己的同一對發布用私鑰和公鑰。私鑰應存放在儲存庫之外、限制存取的本機目錄。
+
+```powershell
+.\sign-release-v2.ps1 `
+  -PrivateKey 'D:\Signing Keys\publisher.key' `
+  -PublicKey 'D:\Signing Keys\publisher.pub'
+```
+
+腳本預設使用 `ml-dsa-65`。若使用 Ed25519 金鑰，在同一條指令加上 `-Algorithm ed25519`。若需要指定 Python 執行檔，可加上 `-PythonExecutable 'C:\Path\To\python.exe'`。也可用 `-OutputDirectory` 指定一個尚未建立的輸出目錄，其上層目錄須已存在。
+
+腳本用指定的私鑰簽署 ZIP，再用指定的公鑰驗簽。驗簽成功後，預設在腳本旁建立 `release-v2`，其中有 `download-file-verifier-v2.zip`、`download-file-verifier-v2.zip.sig` 和 `publisher-ml-dsa-65.pub`。Ed25519 的公鑰檔名為 `publisher-ed25519.pub`。私鑰保留在原位置，既有輸出目錄不會被覆寫。
+
+終端機的 `Public key SHA-256 fingerprint` 欄位會印出完整的 64 字元公鑰指紋。需要重算時，可在專案根目錄執行以下指令，並依實際演算法與公鑰路徑調整參數。
+
+```powershell
+python file_verify.py fingerprint 'D:\Signing Keys\publisher.pub' --algorithm ml-dsa-65
+```
+
+透過下載者原先就信任的獨立管道，例如當面確認或既有的可信私訊，提供版本、演算法、公鑰檔名和完整指紋。下載者先比對指紋，再用確認過的公鑰驗簽。這個腳本只在本機準備檔案，GitHub Release 由發布者另外建立。
+
 ## 發布與確認公鑰
 
 1. 在 GitHub Release 附上 `tool.zip`、`tool.zip.sig` 和 `publisher.pub`，並標示使用的演算法。把發布用私鑰存放在自己控制、限制存取的本機目錄，放在 repository 之外。工具產生的私鑰檔為未加密格式。
