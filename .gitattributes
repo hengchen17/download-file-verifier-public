@@ -1,0 +1,3 @@
+/examples/*.txt -text
+/examples/*.pub binary
+/examples/*.sig binary
