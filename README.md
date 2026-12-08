@@ -18,6 +18,36 @@ python verify_gui.py
 
 選擇發行者使用的演算法，瀏覽並選取下載檔案、簽章檔及事先確認的本機公鑰，按下「驗證簽章」查看結果。介面在本機讀取這三個檔案。啟動介面需要 Python 的 Tkinter，可先執行 `python -m tkinter` 檢查。
 
+## 用 Windows PowerShell 驗證 v2.0.0 下載檔
+
+下載 `download-file-verifier-v2.zip`、`download-file-verifier-v2.zip.sig` 和 `publisher-ml-dsa-65.pub`，並透過你原先就信任的獨立管道向發行者核對完整指紋，例如當面確認或既有的可信私訊。 [公開版 v2.0.0 Release](https://github.com/hengchen17/download-file-verifier-public/releases/tag/v2.0.0)
+
+這版使用 ML-DSA-65，公鑰的完整 SHA-256 指紋為 `d08adeed1f14de4c874a0a67be098590643834fc9799dde7dcb45976441c132b`。
+
+把三個 Release 附件與你已信任且支援 ML-DSA-65 的 `file_verify.py` 放在同一個資料夾，並依專案 README 的「安裝」一節準備 Python 環境。請先確認透過獨立管道取得的完整指紋與下方 `$expected` 一致，再在該資料夾開啟 Windows PowerShell，整段複製執行。
+
+```powershell
+& {
+    $ErrorActionPreference = 'Stop'
+    $publicKey = 'publisher-ml-dsa-65.pub'
+    $expected = 'd08adeed1f14de4c874a0a67be098590643834fc9799dde7dcb45976441c132b'
+    $actual = (Get-FileHash -Algorithm SHA256 -LiteralPath $publicKey).Hash.ToLowerInvariant()
+
+    Write-Output "公鑰 SHA-256 指紋 $actual"
+    if ($actual -cne $expected) {
+        throw '公鑰指紋不符，已停止驗簽。請透過原先收到指紋的管道聯絡發行者。'
+    }
+
+    python .\file_verify.py verify .\download-file-verifier-v2.zip `
+        .\download-file-verifier-v2.zip.sig $publicKey --algorithm ml-dsa-65
+    if ($LASTEXITCODE -ne 0) {
+        throw 'ZIP 驗簽未通過，請先不要使用該檔案。'
+    }
+}
+```
+
+只有下載公鑰的 SHA-256 與預期指紋完全一致，指令才會執行驗簽。顯示 `Signature valid.` 且結束碼為 `0` 表示驗簽成功。若指紋不同，請先聯絡發行者查證。
+
 ## 範例一｜改一行後，原簽章失效
 
 專案附有 `hello.txt`、改過一行的副本、範例公鑰和原檔簽章。兩次使用同一份簽章和公鑰。
